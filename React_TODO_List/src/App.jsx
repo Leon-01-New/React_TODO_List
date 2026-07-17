@@ -7,10 +7,11 @@ import {
   deleteDoc,
   doc,
   updateDoc,
-  query, // 🔹 Added query
-  where, // 🔹 Added where clause
+  query,
+  where,
 } from "firebase/firestore";
 import { signInWithPopup, signOut, onAuthStateChanged } from "firebase/auth";
+import toast, { Toaster } from "react-hot-toast"; // 🔹 Import react-hot-toast
 
 function App() {
   const [todos, setTodos] = useState([]);
@@ -31,7 +32,6 @@ function App() {
   const fetchTodos = async () => {
     if (!auth.currentUser) return;
     try {
-      // Create a query to filter todos by the current user's ID
       const q = query(
         collection(db, "todos"), 
         where("userId", "==", auth.currentUser.uid)
@@ -45,6 +45,7 @@ function App() {
       setTodos(data);
     } catch (error) {
       console.error("Error fetching todos:", error);
+      toast.error("Failed to load todos."); // 🔹 Error Toast
     }
   };
 
@@ -61,8 +62,10 @@ function App() {
   const handleLogin = async () => {
     try {
       await signInWithPopup(auth, googleProvider);
+      toast.success("Logged in successfully!"); // 🔹 Success Toast
     } catch (error) {
       console.error("Login failed:", error);
+      toast.error("Login failed. Please try again."); // 🔹 Error Toast
     }
   };
 
@@ -70,8 +73,10 @@ function App() {
   const handleLogout = async () => {
     try {
       await signOut(auth);
+      toast.success("Logged out successfully."); // 🔹 Success Toast
     } catch (error) {
       console.error("Logout failed:", error);
+      toast.error("Logout failed."); // 🔹 Error Toast
     }
   };
 
@@ -82,12 +87,14 @@ function App() {
         await addDoc(collection(db, "todos"), {
           text: input,
           completed: false,
-          userId: user.uid, // Saves the current user's ID
+          userId: user.uid,
         });
         setInput("");
+        toast.success("Task added!"); // 🔹 Success Toast
         fetchTodos();
       } catch (error) {
         console.error("Error adding todo:", error);
+        toast.error("Failed to add task."); // 🔹 Error Toast
       }
     }
   };
@@ -100,9 +107,11 @@ function App() {
       await updateDoc(todoRef, {
         completed: !currentStatus,
       });
+      toast.success(currentStatus ? "Task marked incomplete" : "Task completed!"); // 🔹 Success Toast
       fetchTodos();
     } catch (error) {
       console.error("Error updating todo:", error);
+      toast.error("Failed to update task."); // 🔹 Error Toast
     }
   };
 
@@ -111,9 +120,11 @@ function App() {
     if (!user) return;
     try {
       await deleteDoc(doc(db, "todos", id));
+      toast.success("Task deleted."); // 🔹 Success Toast
       fetchTodos();
     } catch (error) {
       console.error("Error deleting todo:", error);
+      toast.error("Failed to delete task."); // 🔹 Error Toast
     }
   };
 
@@ -128,6 +139,9 @@ function App() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-r from-blue-600 to-emerald-400 p-4 relative">
       
+      {/* 🔹 Toast container element wrapper */}
+      <Toaster position="top-right" reverseOrder={false} />
+
       {/* 🔒 LOGIN MODAL - Appears if no user is authenticated */}
       {!user && (
         <div className="absolute inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
