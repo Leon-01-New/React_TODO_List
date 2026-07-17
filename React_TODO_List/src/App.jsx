@@ -7,6 +7,8 @@ import {
   deleteDoc,
   doc,
   updateDoc,
+  query, // 🔹 Added query
+  where, // 🔹 Added where clause
 } from "firebase/firestore";
 import { signInWithPopup, signOut, onAuthStateChanged } from "firebase/auth";
 
@@ -25,11 +27,17 @@ function App() {
     return () => unsubscribe();
   }, []);
 
-  // 🔹 READ: Fetch all todos (only runs if user exists)
+  // 🔹 READ: Fetch only the logged-in user's todos
   const fetchTodos = async () => {
     if (!auth.currentUser) return;
     try {
-      const querySnapshot = await getDocs(collection(db, "todos"));
+      // Create a query to filter todos by the current user's ID
+      const q = query(
+        collection(db, "todos"), 
+        where("userId", "==", auth.currentUser.uid)
+      );
+      
+      const querySnapshot = await getDocs(q);
       const data = querySnapshot.docs.map((doc) => ({
         id: doc.id,
         ...doc.data(),
@@ -67,14 +75,14 @@ function App() {
     }
   };
 
-  // 🔹 CREATE: Add todo
+  // 🔹 CREATE: Add todo with user ID
   const addTodos = async () => {
     if (input.trim() && user) {
       try {
         await addDoc(collection(db, "todos"), {
           text: input,
           completed: false,
-          userId: user.uid, // Good practice to bind data to a user
+          userId: user.uid, // Saves the current user's ID
         });
         setInput("");
         fetchTodos();
@@ -102,7 +110,6 @@ function App() {
   const deleteTodo = async (id) => {
     if (!user) return;
     try {
-      await deleteDoc(doc(db, "doc", id)); // Make sure the path matches your DB structure
       await deleteDoc(doc(db, "todos", id));
       fetchTodos();
     } catch (error) {
