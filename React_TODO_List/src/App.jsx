@@ -15,9 +15,13 @@ import toast, { Toaster } from "react-hot-toast";
 
 function App() {
   const [todos, setTodos] = useState([]);
-  const [input, setInput] = useState("");
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  // 🔹 Modal State & Form Fields
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [taskText, setTaskText] = useState("");
+  const [taskDateTime, setTaskDateTime] = useState("");
 
   // 🔹 AUTH listener
   useEffect(() => {
@@ -79,16 +83,32 @@ function App() {
     }
   };
 
-  // 🔹 CREATE: Add todo with user ID
-  const addTodos = async () => {
-    if (input.trim() && user) {
+  // 🔹 CREATE: Add todo from modal data
+  const handleAddTodo = async (e) => {
+    e.preventDefault();
+    if (!taskText.trim()) {
+      toast.error("Please enter a task description.");
+      return;
+    }
+    if (!taskDateTime) {
+      toast.error("Please select a date and time.");
+      return;
+    }
+
+    if (user) {
       try {
         await addDoc(collection(db, "todos"), {
-          text: input,
+          userId: user.uid,            // Keeps fetch query working
+          user_id: user.uid,           // Exact field name requested
+          text: taskText,
+          datetime: taskDateTime,
           completed: false,
-          userId: user.uid,
         });
-        setInput("");
+
+        // Reset and close
+        setTaskText("");
+        setTaskDateTime("");
+        setIsModalOpen(false);
         toast.success("Task added!");
         fetchTodos();
       } catch (error) {
@@ -140,7 +160,7 @@ function App() {
       
       <Toaster position="top-right" reverseOrder={false} />
 
-      {/* 🔒 LOGIN MODAL - Responsive text and padding adjustment */}
+      {/* 🔒 LOGIN MODAL */}
       {!user && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="bg-white p-6 sm:p-8 rounded-3xl shadow-2xl max-w-sm w-full text-center">
@@ -162,7 +182,58 @@ function App() {
         </div>
       )}
 
-      {/* Main Todo Container - Fixed padding scaling for mobile (`p-5 sm:p-8`) */}
+      {/* ➕ CREATE DATA MODAL */}
+      {isModalOpen && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white p-6 sm:p-8 rounded-3xl shadow-2xl max-w-md w-full">
+            <h2 className="text-xl sm:text-2xl font-bold text-gray-900 mb-4">Create New Task</h2>
+            <form onSubmit={handleAddTodo} className="space-y-4">
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">
+                  Task Description
+                </label>
+                <input
+                  type="text"
+                  value={taskText}
+                  onChange={(e) => setTaskText(e.target.value)}
+                  placeholder="What needs to be done?"
+                  className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm sm:text-base"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">
+                  Due Date & Time
+                </label>
+                <input
+                  type="datetime-local"
+                  value={taskDateTime}
+                  onChange={(e) => setTaskDateTime(e.target.value)}
+                  className="w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm sm:text-base"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="px-4 py-2 text-sm font-semibold text-gray-500 hover:text-gray-700 transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-2 rounded-lg text-sm transition duration-200"
+                >
+                  Add Task
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Main Todo Container */}
       <div className="bg-white shadow-lg rounded-3xl p-5 sm:p-8 w-full max-w-md my-4">
         <div className="flex justify-between items-center mb-6 gap-2">
           <h1 className="text-xl sm:text-3xl font-bold text-gray-900 tracking-tight">
@@ -178,22 +249,18 @@ function App() {
           )}
         </div>
 
-        {/* Input area - Responsive wrapping: Stacked on mobile, side-by-side on sm screens */}
-        <div className="mb-6 flex flex-col sm:flex-row gap-2 sm:gap-0">
-          <input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            type="text"
-            placeholder="Add a new task..."
-            className="flex-grow px-4 py-2 border rounded-lg sm:rounded-r-none sm:rounded-l-lg focus:outline-none focus:ring-2 focus:ring-blue-500 sm:border-r-0 w-full text-sm sm:text-base"
-          />
+        {/* Trigger Button to Open Create Modal */}
+        {user && (
           <button
-            onClick={addTodos}
-            className="bg-blue-600 text-white px-5 py-2 rounded-lg sm:rounded-l-none sm:rounded-r-lg font-semibold hover:bg-blue-700 transition duration-200 w-full sm:w-auto text-sm sm:text-base"
+            onClick={() => setIsModalOpen(true)}
+            className="w-full mb-6 bg-blue-600 text-white px-5 py-3 rounded-xl font-semibold hover:bg-blue-700 transition duration-200 text-sm sm:text-base flex items-center justify-center gap-2"
           >
-            Add
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" />
+            </svg>
+            Add New Task
           </button>
-        </div>
+        )}
 
         {/* To-Do List Area */}
         <ul className="space-y-2 max-h-[60vh] overflow-y-auto pr-1">
@@ -206,17 +273,24 @@ function App() {
                 type="checkbox"
                 checked={todo.completed}
                 onChange={() => toggleTodo(todo.id, todo.completed)}
-                className="w-4 h-4 text-blue-600 flex-shrink-0"
+                className="w-4 h-4 text-blue-600 flex-shrink-0 cursor-pointer"
               />
 
-              {/* Text area - Uses `break-words` and `min-w-0` to protect layouts against long words */}
-              <span
-                className={`text-sm sm:text-base text-gray-800 break-words min-w-0 flex-grow pr-2 ${
-                  todo.completed ? "line-through text-gray-400" : ""
-                }`}
-              >
-                {todo.text}
-              </span>
+              {/* Task Text & Datetime wrapper */}
+              <div className="flex flex-col min-w-0 flex-grow pr-2">
+                <span
+                  className={`text-sm sm:text-base text-gray-800 break-words ${
+                    todo.completed ? "line-through text-gray-400" : ""
+                  }`}
+                >
+                  {todo.text}
+                </span>
+                {todo.datetime && (
+                  <span className="text-[10px] sm:text-xs text-gray-500">
+                    📅 {new Date(todo.datetime).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
+                  </span>
+                )}
+              </div>
 
               <button
                 onClick={() => deleteTodo(todo.id)}
