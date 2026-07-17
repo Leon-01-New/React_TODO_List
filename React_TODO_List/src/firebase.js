@@ -18,3 +18,9 @@ const app = initializeApp(firebaseConfig);
 
 import { getFirestore } from "firebase/firestore";
 export const db = getFirestore(app);
+
+// Add these to your existing firebase.js file
+import { getAuth, GoogleAuthProvider } from "firebase/auth";
+
+export const auth = getAuth(app);
+export const googleProvider = new GoogleAuthProvider();

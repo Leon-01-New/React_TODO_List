@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { db } from "./firebase";
+import { db, auth, googleProvider } from "./firebase";
 import {
   collection,
   addDoc,
@@ -8,13 +8,26 @@ import {
   doc,
   updateDoc,
 } from "firebase/firestore";
+import { signInWithPopup, signOut, onAuthStateChanged } from "firebase/auth";
 
 function App() {
   const [todos, setTodos] = useState([]);
   const [input, setInput] = useState("");
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-  // 🔹 READ: Fetch all todos
+  // 🔹 AUTH listener
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser);
+      setLoading(false);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  // 🔹 READ: Fetch all todos (only runs if user exists)
   const fetchTodos = async () => {
+    if (!auth.currentUser) return;
     try {
       const querySnapshot = await getDocs(collection(db, "todos"));
       const data = querySnapshot.docs.map((doc) => ({
@@ -27,16 +40,44 @@ function App() {
     }
   };
 
+  // Fetch todos whenever the user changes or logs in
+  useEffect(() => {
+    if (user) {
+      fetchTodos();
+    } else {
+      setTodos([]);
+    }
+  }, [user]);
+
+  // 🔹 LOGIN handler
+  const handleLogin = async () => {
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (error) {
+      console.error("Login failed:", error);
+    }
+  };
+
+  // 🔹 LOGOUT handler
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+    } catch (error) {
+      console.error("Logout failed:", error);
+    }
+  };
+
   // 🔹 CREATE: Add todo
   const addTodos = async () => {
-    if (input.trim()) {
+    if (input.trim() && user) {
       try {
         await addDoc(collection(db, "todos"), {
           text: input,
           completed: false,
+          userId: user.uid, // Good practice to bind data to a user
         });
         setInput("");
-        fetchTodos(); // refresh list
+        fetchTodos();
       } catch (error) {
         console.error("Error adding todo:", error);
       }
@@ -45,6 +86,7 @@ function App() {
 
   // 🔹 UPDATE: Toggle completed
   const toggleTodo = async (id, currentStatus) => {
+    if (!user) return;
     try {
       const todoRef = doc(db, "todos", id);
       await updateDoc(todoRef, {
@@ -58,7 +100,9 @@ function App() {
 
   // 🔹 DELETE: Remove todo
   const deleteTodo = async (id) => {
+    if (!user) return;
     try {
+      await deleteDoc(doc(db, "doc", id)); // Make sure the path matches your DB structure
       await deleteDoc(doc(db, "todos", id));
       fetchTodos();
     } catch (error) {
@@ -66,17 +110,54 @@ function App() {
     }
   };
 
-  // 🔹 Load todos on first render
-  useEffect(() => {
-    fetchTodos();
-  }, []);
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-100">
+        <p className="text-gray-500 font-semibold">Loading...</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-r from-blue-600 to-emerald-400 p-4">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-r from-blue-600 to-emerald-400 p-4 relative">
+      
+      {/* 🔒 LOGIN MODAL - Appears if no user is authenticated */}
+      {!user && (
+        <div className="absolute inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white p-8 rounded-3xl shadow-2xl max-w-sm w-full text-center">
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">Authentication Required</h2>
+            <p className="text-gray-600 mb-6">Please log in with your Google account to access your todo list.</p>
+            <button
+              onClick={handleLogin}
+              className="w-full flex items-center justify-center gap-3 bg-white border border-gray-300 text-gray-700 font-semibold py-3 px-4 rounded-xl shadow-sm hover:bg-gray-50 transition duration-200"
+            >
+              <svg className="w-5 h-5" viewBox="0 0 24 24">
+                <path fill="#4285F4" d="M23.7 12.3c0-.8-.1-1.7-.2-2.5H12v4.8h6.6c-.3 1.5-1.1 2.8-2.4 3.7v3.1h3.9c2.3-2.1 3.6-5.2 3.6-9.1z"/>
+                <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3.1c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.8-2.1-6.8-5H1.2v3.2C3.2 21.3 7.3 24 12 24z"/>
+                <path fill="#FBBC05" d="M5.2 14.2c-.3-.8-.4-1.7-.4-2.7s.1-1.9.4-2.7V5.6H1.2C.4 7.2 0 9.1 0 11.2s.4 4 1.2 5.6l4-3.2z"/>
+                <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C17.9 1.1 15.1 0 12 0 7.3 0 3.2 2.7 1.2 6.6l4 3.2c1-2.9 3.6-5 6.8-5z"/>
+              </svg>
+              Sign in with Google
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Main Todo Container */}
       <div className="bg-white shadow-lg rounded-3xl p-8 w-full max-w-md">
-        <h1 className="text-3xl font-bold text-center text-gray-900 mb-6">
-          REACT TODO LIST
-        </h1>
+        <div className="flex justify-between items-center mb-6">
+          <h1 className="text-3xl font-bold text-gray-900">
+            REACT TODO LIST
+          </h1>
+          {user && (
+            <button 
+              onClick={handleLogout}
+              className="text-xs font-semibold text-gray-500 hover:text-red-500 transition duration-150"
+            >
+              Sign Out
+            </button>
+          )}
+        </div>
 
         {/* Input area */}
         <div className="mb-6 flex">
